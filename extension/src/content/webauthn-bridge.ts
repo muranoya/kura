@@ -62,10 +62,13 @@ async function handleRequest(request: WebauthnMainRequest) {
 
   // The MAIN world script checks for a user gesture too, but a page can post
   // to this bridge directly and skip it. Without this check, a page could
-  // silently probe which credential ids exist (excludeCredentials /
-  // allowCredentials) in a loop. User activation is per-frame state, so it is
-  // visible from this ISOLATED world as well.
-  if (navigator.userActivation && !navigator.userActivation.isActive) {
+  // silently probe which credential ids exist (allowCredentials) in a loop,
+  // since get() opens no window when nothing matches. User activation is
+  // per-frame state, so it is visible from this ISOLATED world as well.
+  // create() is exempt: it always opens the ritual window (even when
+  // excludeCredentials matches), so it reveals nothing, and sites often call
+  // it after the activation has expired (e.g. after a step-up get()).
+  if (request.kind === 'get' && navigator.userActivation && !navigator.userActivation.isActive) {
     postToMain({
       source: KURA_WEBAUTHN_BRIDGE_SOURCE,
       requestId: request.requestId,
