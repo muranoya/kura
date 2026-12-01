@@ -149,6 +149,8 @@ describe('ritual window binding', () => {
         requestId: pageRequestId,
         challenge: 'abc',
         rpId: 'bank.example',
+        // These tests are about window binding, not the master password re-entry
+        userVerification: 'discouraged',
       },
       pageSender(tabId),
     )
@@ -340,7 +342,13 @@ describe('create() target entry', () => {
     }) as unknown as typeof chrome.windows.create)
 
     const pending = call(
-      { type: 'WEBAUTHN_CREATE_REQUEST', requestId: 'r', challenge: 'abc', rpId: 'bank.example' },
+      {
+        type: 'WEBAUTHN_CREATE_REQUEST',
+        requestId: 'r',
+        challenge: 'abc',
+        rpId: 'bank.example',
+        userVerification: 'discouraged',
+      },
       { id: 'test-id', url: 'https://bank.example/register', tab: { id: 30 } as chrome.tabs.Tab },
     )
     await vi.waitFor(() => expect(urls).toHaveLength(1))
@@ -431,14 +439,21 @@ describe('user verification (UV flag)', () => {
   }
 
   it('does not claim UV when the user only clicked on an unlocked vault', async () => {
-    const { pending, decide } = await startGet(40, 'preferred')
+    const { pending, ritualId, ritualSender, decide } = await startGet(40, 'discouraged')
+    expect(
+      await call({ type: 'WEBAUTHN_RITUAL_GET_CONTEXT', requestId: ritualId }, ritualSender),
+    ).toMatchObject({ context: { kind: 'get', requireUserVerification: false } })
     await decide()
     expect(await pending).toMatchObject({ success: true, status: 'ok' })
     expect(vi.mocked(api.api_webauthn_get_assertion).mock.calls[0][4]).toBe(false)
   })
 
-  it('requires re-entering the master password for userVerification "required"', async () => {
-    const { pending, ritualId, ritualSender, decide } = await startGet(41, 'required')
+  it.each([
+    ['required', 'required'],
+    ['preferred', 'preferred'],
+    ['omitted (defaults to preferred)', undefined],
+  ])('requires re-entering the master password for userVerification %s', async (_label, uv) => {
+    const { pending, ritualId, ritualSender, decide } = await startGet(41, uv)
     expect(
       await call({ type: 'WEBAUTHN_RITUAL_GET_CONTEXT', requestId: ritualId }, ritualSender),
     ).toMatchObject({ context: { kind: 'get', requireUserVerification: true } })

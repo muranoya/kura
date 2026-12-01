@@ -78,6 +78,17 @@ async function isPasskeyFeatureEnabled(): Promise<boolean> {
   return settings?.passkeyEnabled === true
 }
 
+/**
+ * Whether the ceremony must verify the user (master password) before kura may
+ * set the UV flag. Only "discouraged" opts out: "preferred" (also the default
+ * when omitted) means "verify if you can", and kura claims it can via
+ * isUserVerifyingPlatformAuthenticatorAvailable(). RPs such as Google and
+ * Yahoo! JAPAN send "preferred" but reject a credential whose UV flag is unset.
+ */
+function wantsUserVerification(userVerification: string | undefined): boolean {
+  return userVerification !== 'discouraged'
+}
+
 function buildClientDataJson(
   type: 'webauthn.create' | 'webauthn.get',
   challenge: string,
@@ -358,7 +369,7 @@ async function handleGetRequest(
   let abortReason: { errorName: string; error: string } | null = null
 
   // Unlocking in the ritual already verifies the user, so no re-entry is needed then
-  const requireUserVerification = req.userVerification === 'required'
+  const requireUserVerification = wantsUserVerification(req.userVerification)
 
   async function resumeAfterUnlock(): Promise<WebauthnRitualContext> {
     const computed = await computeGetContext(req, rpId, false)
@@ -535,7 +546,7 @@ async function handleCreateRequest(
   // Entries shown on the confirmation screen; the passkey may only be attached to one of these
   let offeredEntryIds = new Set<string>()
 
-  const requireUserVerification = req.userVerification === 'required'
+  const requireUserVerification = wantsUserVerification(req.userVerification)
 
   async function resumeAfterUnlock(): Promise<WebauthnRitualContext> {
     const computed = await computeCreateContext(req, rpId, false)

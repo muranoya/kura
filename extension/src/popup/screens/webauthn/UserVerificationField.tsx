@@ -9,9 +9,9 @@ interface UserVerificationFieldProps {
 }
 
 /**
- * Master password re-entry shown when the relying party requires user
- * verification (userVerification: "required"). Only after this succeeds does
- * kura set the UV flag in the authenticator data.
+ * Master password re-entry shown when the relying party asks for user
+ * verification (userVerification other than "discouraged"). Only after this
+ * succeeds does kura set the UV flag in the authenticator data.
  */
 export default function UserVerificationField({
   password,
