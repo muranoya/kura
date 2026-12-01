@@ -138,10 +138,9 @@
     return {}
   }
 
-  // Native browsers require transient activation (a recent click/keypress)
-  // before honoring a non-conditional create()/get() call, rejecting with
-  // NotAllowedError otherwise. Since we replace the functions outright, that
-  // protection is lost unless we re-check it ourselves here — without it, any
+  // Used by get() only (see createOverride for why create() is exempt).
+  // Since we replace the functions outright, the browser's own protections
+  // are lost unless we re-check them ourselves here — without this, any
   // script (no click needed) could call get() on page load and use the
   // ritual window's appearance/focus-steal as an even stronger version of the
   // "does this user have a passkey for this site" side channel that
@@ -238,9 +237,11 @@
     if (!options?.publicKey || options.mediation === 'conditional') {
       return originalCreate(options)
     }
-    if (!hasTransientActivation()) {
-      return Promise.reject(noActivationError())
-    }
+    // No transient activation check here, unlike get(): sites often call
+    // create() well after the click (e.g. jp.mercari.com first runs a step-up
+    // get() with an existing passkey), and native Chrome doesn't require one
+    // either. create() always opens the ritual window regardless of what the
+    // vault holds, so it can't be used as a silent probe.
     const publicKey = options.publicKey
 
     return sendRequest('create', {
